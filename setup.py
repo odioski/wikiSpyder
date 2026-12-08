@@ -13,7 +13,6 @@ setup(
         ),
     ],
     install_requires=[
-        "aiohttp==3.13.3",
         "beautifulsoup4==4.14.3",
         # 13.0.0 addresses the PSD bounds issue and multi-frame memory-safety advisory.
         "Pillow==13.0.0",

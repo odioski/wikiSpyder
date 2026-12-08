@@ -2,13 +2,14 @@
 from collections import deque
 from collections.abc import Callable
 from time import monotonic, sleep
-from urllib.parse import urljoin, urlparse
+from urllib.parse import urldefrag, urljoin, urlparse
 from urllib.robotparser import RobotFileParser
 
 import requests
 from bs4 import BeautifulSoup
 
 from .app_state import USER_AGENT, global_state
+from .results_view import count_search_terms
 
 ResponseGetter = Callable[[str, int | tuple[int, int]], requests.Response | None]
 
@@ -36,33 +37,43 @@ def scrape_wikipedia_references(
             global_state.found_links = []
             global_state.fixed_links = []
             global_state.matched_links = []
+            global_state.link_term_counts.clear()
             return ["No references section found."]
 
         fixed_links: list[str] = []
+        seen_links: set[str] = set()
         for tag in references_section.find_all("a", href=True):
             href = str(tag.get("href", "")).strip()
-            if not href:
+            if not href or href.startswith(("#", "mailto:", "javascript:", "tel:")):
                 continue
             if href.startswith("http://") or href.startswith("https://"):
-                fixed_links.append(href)
+                normalized = href
             elif href.startswith("//"):
-                fixed_links.append(f"https:{href}")
+                normalized = f"https:{href}"
             else:
-                fixed_links.append(urljoin("https://en.wikipedia.org", href))
+                normalized = urljoin("https://en.wikipedia.org", href)
+            normalized = urldefrag(normalized).url
+            if normalized not in seen_links:
+                seen_links.add(normalized)
+                fixed_links.append(normalized)
 
         global_state.found_links = fixed_links
         global_state.fixed_links = fixed_links
 
-        lowered_terms = [term.lower() for term in search_terms]
-        if not lowered_terms:
+        if not search_terms:
             global_state.matched_links = []
+            global_state.link_term_counts.clear()
             return fixed_links
 
+        link_counts = {
+            link: count_search_terms(link, search_terms) for link in fixed_links
+        }
         matched_links = [
-            link
-            for link in fixed_links
-            if any(term in link.lower() for term in lowered_terms)
+            link for link, counts in link_counts.items() if any(counts.values())
         ]
+        global_state.link_term_counts = {
+            link: link_counts[link] for link in matched_links
+        }
         global_state.matched_links = matched_links
         return matched_links if matched_links else ["No matching links found in references."]
     except Exception as exc:
@@ -73,108 +84,131 @@ def deep_probe_links(
     start_urls: list[str],
     get_response: ResponseGetter,
     should_stop: Callable[[], bool],
-    max_depth: int | None = None,
     progress_callback: Callable[[str], None] | None = None,
-    max_pages_per_site: int = 100,
     request_delay: float = 1.0,
+    page_callback: Callable[[str, str], bool | None] | None = None,
 ) -> list[str]:
     if not start_urls:
         return []
 
-    queue: deque[tuple[str, str, int]] = deque()
+    starts_by_site: dict[str, list[str]] = {}
     queued: set[str] = set()
     for url in start_urls:
         normalized = _normalize_probe_url(url)
         if not normalized or normalized in queued:
             continue
-        queue.append((normalized, _site_key(normalized), 0))
+        site = _site_key(normalized)
+        starts_by_site.setdefault(site, []).append(normalized)
         queued.add(normalized)
 
-    visited: set[str] = set()
     discovered: list[str] = []
     robots_cache: dict[str, RobotFileParser | None] = {}
     robots_allowed: dict[str, bool] = {}
-    pages_by_site: dict[str, int] = {}
     last_request_by_site: dict[str, float] = {}
 
-    while queue:
+    site_count = len(starts_by_site)
+    for site_index, (root_site, site_starts) in enumerate(starts_by_site.items(), 1):
         if should_stop():
             break
-
-        current_url, root_site, depth = queue.popleft()
-        if max_depth is not None and depth > max_depth:
-            continue
-
-        normalized = _normalize_probe_url(current_url)
-        if not normalized or normalized in visited:
-            continue
-        if _site_key(normalized) != root_site:
-            continue
-        if pages_by_site.get(root_site, 0) >= max_pages_per_site:
-            continue
-
-        visited.add(normalized)
-        if progress_callback and (
-            len(visited) == 1 or len(visited) % 25 == 0
-        ):
+        queue: deque[str] = deque(site_starts)
+        site_targets = 0
+        site_pages = 0
+        if progress_callback:
             progress_callback(
-                f"Deep Probe: checking page {len(visited)} — {normalized}"
+                f"Deep Probe: starting site {site_index}/{site_count} — {root_site}"
             )
-        if not _can_probe_url(
-            normalized,
-            get_response,
-            should_stop,
-            robots_cache,
-            robots_allowed,
-            last_request_by_site,
-            request_delay,
-        ):
-            continue
 
-        discovered.append(normalized)
-        pages_by_site[root_site] = pages_by_site.get(root_site, 0) + 1
-
-        if not _wait_for_site_rate_limit(
-            root_site, request_delay, last_request_by_site, should_stop
-        ):
-            break
-        last_request_by_site[root_site] = monotonic()
-        try:
-            response = get_response(normalized, 20)
-            if response is None:
+        while queue:
+            if should_stop():
                 break
-            response.raise_for_status()
-        except requests.RequestException:
-            continue
 
-        content_type = response.headers.get("Content-Type", "")
-        if content_type and "html" not in content_type.lower():
-            continue
+            current_url = queue.popleft()
+            normalized = _normalize_probe_url(current_url)
+            if not normalized:
+                continue
+            if _site_key(normalized) != root_site:
+                continue
+            site_targets += 1
+            if progress_callback and (
+                site_targets == 1 or site_targets % 10 == 0
+            ):
+                progress_callback(
+                    f"Deep Probe: site {site_index}/{site_count}, "
+                    f"checking target {site_targets} — {normalized}"
+                )
+            if not _can_probe_url(
+                normalized,
+                get_response,
+                should_stop,
+                robots_cache,
+                robots_allowed,
+                last_request_by_site,
+                request_delay,
+            ):
+                continue
 
-        try:
-            soup = BeautifulSoup(response.content, "html.parser")
-        except Exception:
-            continue
+            if not _wait_for_site_rate_limit(
+                root_site, request_delay, last_request_by_site, should_stop
+            ):
+                break
+            last_request_by_site[root_site] = monotonic()
+            try:
+                response = get_response(normalized, 20)
+                if response is None:
+                    break
+                response.raise_for_status()
+            except requests.RequestException:
+                continue
 
-        for tag in soup.find_all("a", href=True):
-            next_url = _normalize_probe_url(str(tag.get("href", "")), normalized)
-            if not next_url:
+            discovered.append(normalized)
+            site_pages += 1
+
+            content_type = response.headers.get("Content-Type", "")
+            if content_type and "html" not in content_type.lower():
                 continue
-            if _site_key(next_url) != root_site or next_url in visited:
+
+            try:
+                soup = BeautifulSoup(response.content, "html.parser")
+            except Exception:
                 continue
-            if next_url in queued:
+
+            keyword_hit = True
+            if page_callback is not None:
+                page_text = soup.get_text(" ", strip=True)
+                page_text += " " + " ".join(
+                    str(tag.get(name, ""))
+                    for tag in soup.find_all(True)
+                    for name in ("alt", "title", "aria-label")
+                    if tag.get(name)
+                )
+                keyword_hit = bool(page_callback(normalized, page_text))
+
+            if not keyword_hit:
                 continue
-            queue.append((next_url, root_site, depth + 1))
-            queued.add(next_url)
+
+            for tag in soup.find_all("a", href=True):
+                next_url = _normalize_probe_url(str(tag.get("href", "")), normalized)
+                if not next_url or _site_key(next_url) != root_site:
+                    continue
+                if next_url in queued:
+                    continue
+                queue.append(next_url)
+                queued.add(next_url)
+
+        if progress_callback and not should_stop():
+            progress_callback(
+                f"Deep Probe: finished site {site_index}/{site_count} — "
+                f"{site_pages} pages crawled"
+            )
 
     if progress_callback:
         if should_stop():
-            progress_callback(f"Deep Probe stopped after {len(visited)} pages.")
+            progress_callback(f"Deep Probe stopped after {len(discovered)} pages.")
         else:
             progress_callback(
                 "Deep Probe crawl complete: "
-                f"{len(discovered)} pages found across "
-                f"{len(pages_by_site)} sites (limit {max_pages_per_site} pages/site)."
+                f"{len(discovered)} pages crawled across "
+                f"{site_count} sites."
             )
     return discovered
 

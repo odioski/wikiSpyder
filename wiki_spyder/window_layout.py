@@ -7,7 +7,7 @@ from PyQt6.QtCore import QSize, Qt
 from PyQt6.QtGui import QColor, QFont, QIcon, QPainter, QPixmap, QResizeEvent
 from PyQt6.QtWidgets import QMessageBox, QStyle
 
-from .app_state import APP_DISPLAY_NAME, APP_VERSION_LABEL, ICON_FILE, QSS_FILE
+from .app_state import APP_DISPLAY_NAME, ICON_FILE, QSS_FILE
 from .image_viewer import ImageGallery
 
 class MainWindowLayoutMixin:
@@ -43,7 +43,7 @@ class MainWindowLayoutMixin:
         except OSError:
             pass
 
-        self.ui.label_3.setText(APP_VERSION_LABEL)
+        self.ui.label_3.setText(APP_DISPLAY_NAME)
         self.ui.label_3.setObjectName("build_label")
         self._title_label = self.ui.appTitle
         self._subtitle_label = self.ui.appSubtitle
@@ -56,7 +56,7 @@ class MainWindowLayoutMixin:
         self.links_scroll_area.setObjectName("links_scroll_area")
         self.links_scroll_area.setWidget(self.ui.label_4)
         self.links_scroll_area.setHorizontalScrollBarPolicy(
-            Qt.ScrollBarPolicy.ScrollBarAlwaysOff
+            Qt.ScrollBarPolicy.ScrollBarAsNeeded
         )
         self.links_scroll_area.setVerticalScrollBarPolicy(
             Qt.ScrollBarPolicy.ScrollBarAsNeeded
@@ -66,7 +66,7 @@ class MainWindowLayoutMixin:
         self.tally_scroll_area.setObjectName("tally_scroll_area")
         self.tally_scroll_area.setWidget(self.ui.label_5)
         self.tally_scroll_area.setHorizontalScrollBarPolicy(
-            Qt.ScrollBarPolicy.ScrollBarAlwaysOff
+            Qt.ScrollBarPolicy.ScrollBarAsNeeded
         )
         self.tally_scroll_area.setVerticalScrollBarPolicy(
             Qt.ScrollBarPolicy.ScrollBarAsNeeded
@@ -92,10 +92,10 @@ class MainWindowLayoutMixin:
         self.ui.pushButton_2.setObjectName("deep_probe_button")
         self.ui.pushButton_3.setObjectName("view_images_button")
         self.ui.pushButton_2.setToolTip(
-            "Follow same-site links from the currently selected reference links. "
-            "Each host is limited to 100 pages with at least 1 second between "
-            "requests. robots.txt rules are followed. Change the limits in "
-            "Options > Deep Probe Settings."
+            "Scan selected reference pages. Follow same-site links only from "
+            "pages with keyword hits, repeating until eligible targets are "
+            "exhausted. robots.txt rules and request spacing are "
+            "observed; configure request spacing in Options > Deep Probe Settings."
         )
         self.ui.pushButton_2.setToolTipDuration(10000)
         self.ui.pushButton_2.setIcon(self._information_icon())

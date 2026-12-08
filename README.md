@@ -23,9 +23,9 @@ If you like, wikiSpyder will continue to crawl until you've narrowed down the si
 
 - wikiSpyder has a button which will release it to crawl recursively into each listed website if permitted or plausible, and as deep as the target will allow.
 
-- Additional sources (i.e.. URLs, web addresses) can be added/removed before and during deployments.
+- Deep Probe begins with reference links and follows same-site links from pages containing the search terms.
 
-- wikiSpyder can save all images automatically, if Save Images is checked.
+- **View Images** finds images on selected links. Select images in the gallery and save them to a folder.
 
 - Search sessions, reference links, term counts, action history, and the displayed output are saved in the per-user session archive and restored when the app next opens. Temporary downloaded image files are purged when the program exits.
 - Use the **Sessions** menu to reopen saved research, and **File → Export Current Session** to write one session to its own CSV file. **Options → Restore Latest Session on Startup** controls automatic restoration.
@@ -33,6 +33,8 @@ If you like, wikiSpyder will continue to crawl until you've narrowed down the si
 # Installation
 
 wikiSpyder 1.0.0, Codename Michelle, targets **Python 3.12**.
+
+GitHub release iterations use revision tags such as `v1.0.0_1` and `v1.0.0_2`; the app version remains `1.0.0`.
 
 ## Install a release (recommended)
 
@@ -104,7 +106,7 @@ Then do a quick manual pass in the GUI:
 - launch the app
 - fetch references from a known Wikipedia page
 - run **Deep Probe**
-- Deep Probe follows same-host links from the selected references, checks each host's `robots.txt`, and defaults to 100 pages per host with at least one second between requests. Adjust the page limit and request spacing in **Options → Deep Probe Settings**.
+- Deep Probe follows same-site links from pages containing search terms, observes each site's `robots.txt`, and uses the request spacing set in **Options → Deep Probe Settings**.
 - open **View Images**
 - confirm closing the app clears temporary downloaded images
 

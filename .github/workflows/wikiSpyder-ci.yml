@@ -124,13 +124,16 @@ jobs:
           window = main.MainWindow()
           window._session_store = main.TallyStore(path)
           main.global_state.search_terms = ["alpha", "beta"]
-          window._set_tally_query("url1", ["alpha", "beta"])
+          main.global_state.wikipedia_url = "url1"
+          window._sync_tally_query()
           window._record_tally_event("Launch")
           window._record_link_term_counts(
               "https://example.test/a",
               "Alpha beta alpha.",
           )
-          assert main.global_state.term_totals == {"alpha": 2, "beta": 1}
+          tally = window.tally_links()
+          assert "alpha = 2" in tally
+          assert "beta = 1" in tally
 
           window._set_operation_active(True)
           assert window._progress_timer.isActive()
