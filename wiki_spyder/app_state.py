@@ -10,7 +10,7 @@ from urllib.parse import urljoin
 from PyQt6.QtCore import QCoreApplication, QStandardPaths
 
 APP_NAME = "wikiSpyder"
-APP_VERSION = "1.0.1"
+APP_VERSION = "1.0.0"
 APP_CODENAME = "Michelle"
 APP_DISPLAY_NAME = f"{APP_NAME} {APP_VERSION} - Codename {APP_CODENAME}"
 

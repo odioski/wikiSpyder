@@ -92,10 +92,10 @@ class Ui_Dialog(object):
 
     def retranslateUi(self, Dialog):
         _translate = QtCore.QCoreApplication.translate
-        Dialog.setWindowTitle(_translate("Dialog", "wikiSpyder 1.0.1 - Codename Michelle"))
-        self.appTitle.setText(_translate("Dialog", "wikiSpyder 1.0.1"))
+        Dialog.setWindowTitle(_translate("Dialog", "wikiSpyder 1.0.0 - Codename Michelle"))
+        self.appTitle.setText(_translate("Dialog", "wikiSpyder 1.0.0"))
         self.appSubtitle.setText(_translate("Dialog", "Probe wikipedia.org search results references section."))
-        self.label_3.setText(_translate("Dialog", "wikiSpyder 1.0.1 - Codename Michelle"))
+        self.label_3.setText(_translate("Dialog", "wikiSpyder 1.0.0 - Codename Michelle"))
         self.label.setText(_translate("Dialog", "WIKIPEDIA SUBJECT"))
         self.subject_url.setPlaceholderText(_translate("Dialog", "Paste a Wikipedia URL or enter a page title"))
         self.label_2.setText(_translate("Dialog", "SEARCH TERMS"))

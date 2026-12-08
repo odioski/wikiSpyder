@@ -3,7 +3,7 @@ from setuptools import setup
 
 setup(
     name="wikiSpyder",
-    version="1.0.1",
+    version="1.0.0",
     packages=["wiki_spyder"],
     py_modules=["main"],
     data_files=[
@@ -13,7 +13,6 @@ setup(
         ),
     ],
     install_requires=[
-        "aiohttp==3.13.3",
         "beautifulsoup4==4.14.3",
         # 13.0.0 addresses the PSD bounds issue and multi-frame memory-safety advisory.
         "Pillow==13.0.0",
@@ -31,6 +30,6 @@ setup(
     },
     author="Omar Daniels",
     author_email="link92@bookmotives.com",
-    description="wikiSpyder 1.0.1, Codename Michelle: a web scraping tool that finds and displays images from Wikipedia reference pages.",
+    description="wikiSpyder 1.0.0, Codename Michelle: a web scraping tool that finds and displays images from Wikipedia reference pages.",
     url="https://github.com/odioski",
 )

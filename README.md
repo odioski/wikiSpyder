@@ -7,7 +7,7 @@ Advanced Wikipedia Search Tool
 > [!IMPORTANT]
 > **Codename: Michelle**
 >
-> wikiSpyder 1.0.1 is the Michelle build.
+> wikiSpyder 1.0.0 is the Michelle build.
 
 # ABOUT wikiSpyder
 The goal of this app/utility is to assist users, researchers and investigators of any kind, as well as students, journalists, or anyone who likes to use Wikipedia while searching for information. 
@@ -32,7 +32,9 @@ If you like, wikiSpyder will continue to crawl until you've narrowed down the si
 
 # Installation
 
-wikiSpyder 1.0.1, Codename Michelle, targets **Python 3.12**.
+wikiSpyder 1.0.0, Codename Michelle, targets **Python 3.12**.
+
+GitHub release iterations use revision tags such as `v1.0.0_1` and `v1.0.0_2`; the app version remains `1.0.0`.
 
 ## Install a release (recommended)
 
