@@ -78,7 +78,7 @@
   </widget>
   <widget class="QPushButton" name="pushButton_2">
    <property name="geometry"><rect><x>266</x><y>648</y><width>150</width><height>52</height></rect></property>
-   <property name="toolTip"><string>Scan selected reference pages. Follow same-site links only from pages with keyword hits, repeating until eligible targets are exhausted. robots.txt rules and request spacing are observed.</string></property>
+   <property name="toolTip"><string>Start from matching references when search terms are entered, or all references when the field is blank. Follow same-site links up to the per-site target limit. Configure request spacing and robots.txt behavior in Options > Deep Probe Settings.</string></property>
    <property name="text"><string>Deep Probe</string></property>
   </widget>
   <widget class="QPushButton" name="stopButton">

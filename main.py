@@ -30,6 +30,7 @@ from wiki_spyder.image_probe import ImageProbe
 from wiki_spyder.newwindow import Ui_Dialog
 from wiki_spyder.scraping import deep_probe_links, scrape_wikipedia_references
 from wiki_spyder.results_view import (
+    count_search_terms,
     format_operation_output,
     format_links,
 )
@@ -72,6 +73,9 @@ class MainWindow(MainWindowSessionMixin, MainWindowLayoutMixin, QDialog):
         )
         self._deep_probe_request_delay = self._settings.value(  # Delay between host requests.
             "deep_probe_request_delay", 1.0, type=float
+        )
+        self._deep_probe_ignore_robots = self._settings.value(
+            "deep_probe_ignore_robots", False, type=bool
         )
         self._session_id = uuid4().hex  # Identifier for the active saved session.
         self._session_started_at = datetime.now(timezone.utc).isoformat(  # Session timestamp.
@@ -124,6 +128,7 @@ class MainWindow(MainWindowSessionMixin, MainWindowLayoutMixin, QDialog):
         self._worker = worker
         worker.links_changed.connect(self._set_links_output)
         worker.output_changed.connect(self._set_tally_output)
+        worker.progress_changed.connect(self._show_tally_progress)
         worker.failed.connect(self._worker_failed)
         worker.operation_finished.connect(self._worker_finished)
         worker.operation_finished.connect(worker.deleteLater)
@@ -157,9 +162,13 @@ class MainWindow(MainWindowSessionMixin, MainWindowLayoutMixin, QDialog):
     # Update and persist the rendered tally panel.
     def _set_tally_output(self, content: str) -> None:
         """Update and persist the rendered tally panel."""
+        self._show_tally_progress(content)
+        self._save_tally_file()
+
+    def _show_tally_progress(self, content: str) -> None:
+        """Display progress without rewriting the session archive."""
         self._tally_output = content
         self.ui.label_5.setText(content)
-        self._save_tally_file()
 
     # Display the application name and a short description.
     def show_about(self) -> None:
@@ -357,7 +366,7 @@ class MainWindow(MainWindowSessionMixin, MainWindowLayoutMixin, QDialog):
             output_html = format_operation_output(self._operation_output)
         worker = self._worker
         if worker is not None:
-            worker.output_changed.emit(output_html)
+            worker.progress_changed.emit(output_html)
 
     # Format the current operation's progress messages.
     def _format_operation_output(self) -> str:
@@ -391,6 +400,15 @@ class MainWindow(MainWindowSessionMixin, MainWindowLayoutMixin, QDialog):
         self._record_tally_event("Deep Probe")
         self._clear_operation_output()
         base_links = list(global_state.found_links or global_state.fixed_links)
+        search_terms = global_state.search_terms
+        if search_terms:
+            base_links = [
+                url for url in base_links
+                if any(count_search_terms(url, search_terms).values())
+            ]
+        if not base_links:
+            self._set_tally_output("No matching reference links available for Deep Probe.")
+            return
         with self._state_lock:
             global_state.link_term_counts.clear()
             global_state.matched_links.clear()
@@ -405,7 +423,7 @@ class MainWindow(MainWindowSessionMixin, MainWindowLayoutMixin, QDialog):
         """Return matched links when available, otherwise all discovered links."""
         if global_state.matched_links:
             return list(global_state.matched_links)
-        return list(global_state.found_links or global_state.fixed_links)
+        return list(global_state.fixed_links or global_state.found_links)
 
     # Clear accumulated image-probe progress messages.
     def _clear_operation_output(self) -> None:
@@ -424,7 +442,10 @@ class MainWindow(MainWindowSessionMixin, MainWindowLayoutMixin, QDialog):
             self._stop_event.is_set,
             progress_callback=self._append_operation_output,
             request_delay=self._deep_probe_request_delay,
-            page_callback=self._record_link_term_counts,
+            page_callback=(
+                self._record_link_term_counts if global_state.search_terms else None
+            ),
+            ignore_robots=self._deep_probe_ignore_robots,
         )
         if self._stop_event.is_set():
             return None, self._format_operation_output() + "Operation cancelled.", False

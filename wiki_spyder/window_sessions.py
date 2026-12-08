@@ -8,6 +8,7 @@ from uuid import uuid4
 
 from PyQt6.QtGui import QAction, QKeySequence
 from PyQt6.QtWidgets import (
+    QCheckBox,
     QDialog,
     QDialogButtonBox,
     QFileDialog,
@@ -20,6 +21,7 @@ from PyQt6.QtWidgets import (
 
 from . import app_state
 from .app_state import global_state
+from .scraping import DEEP_PROBE_FOLLOWUP_LIMIT
 from .results_view import (
     count_search_terms,
     format_link_term_counts,
@@ -324,9 +326,9 @@ class MainWindowSessionMixin:
         if enabled:
             self.open_latest_session()
 
-    # Display and save the Deep Probe request delay.
+    # Display and save Deep Probe preferences.
     def _show_deep_probe_settings(self) -> None:
-        """Show and persist the request delay between same-site pages."""
+        """Show and persist Deep Probe preferences."""
         dialog = QDialog(self)
         dialog.setWindowTitle("Deep Probe Settings")
         form = QFormLayout(dialog)
@@ -342,14 +344,38 @@ class MainWindowSessionMixin:
         )
 
         form.addRow("Request spacing", request_delay)
-        scope_note = QLabel(
-            "Scans the selected reference pages, then follows same-site links "
-            "from pages with keyword hits. This repeats until eligible targets "
-            "are exhausted. "
-            "Pages disallowed by that host’s robots.txt are skipped.",
-            dialog,
-        )
+        ignore_robots = QCheckBox("Ignore robots.txt", dialog)
+        ignore_robots.setChecked(self._deep_probe_ignore_robots)
+        form.addRow(ignore_robots)
+
+        scope_note = QLabel(dialog)
         scope_note.setWordWrap(True)
+
+        def update_scope(ignore_enabled: bool) -> None:
+            if ignore_enabled:
+                scope_note.setText(
+                    "If ignore robots.txt is checked, Deep Probe can visit pages "
+                    "that the website disallows in robots.txt. It starts with "
+                    "matching references when you enter search terms, or with "
+                    "all references when you leave the field blank. It follows "
+                    "links within each website, expanding only from pages with "
+                    "keyword hits when search terms are present. The configured "
+                    f"request spacing and the limit of {DEEP_PROBE_FOLLOWUP_LIMIT} "
+                    "additional targets per website still apply."
+                )
+                return
+
+            scope_note.setText(
+                "With search terms, Deep Probe starts from matching references "
+                "and follows same-site links from pages with keyword hits. "
+                "With no search terms, it starts from all references and follows "
+                "same-site links from each scanned page. "
+                f"It checks up to {DEEP_PROBE_FOLLOWUP_LIMIT} additional targets per website. "
+                "Pages disallowed by that host's robots.txt are skipped."
+            )
+
+        ignore_robots.toggled.connect(update_scope)
+        update_scope(ignore_robots.isChecked())
         form.addRow("Scope", scope_note)
         buttons = QDialogButtonBox(
             QDialogButtonBox.StandardButton.Ok
@@ -365,6 +391,10 @@ class MainWindowSessionMixin:
         self._deep_probe_request_delay = request_delay.value()
         self._settings.setValue(
             "deep_probe_request_delay", self._deep_probe_request_delay
+        )
+        self._deep_probe_ignore_robots = ignore_robots.isChecked()
+        self._settings.setValue(
+            "deep_probe_ignore_robots", self._deep_probe_ignore_robots
         )
 
     # Build the session summary from stored counts, events, and image totals.
@@ -404,7 +434,6 @@ class MainWindowSessionMixin:
         with self._state_lock:
             counts = count_search_terms(page_text, global_state.search_terms)
             global_state.link_term_counts[url] = counts
-            self._save_tally_file()
 
             if sum(counts.values()) and url not in global_state.matched_links:
                 global_state.matched_links.append(url)

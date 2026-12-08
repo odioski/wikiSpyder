@@ -5,7 +5,7 @@ import shutil
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
-from urllib.parse import urljoin
+from urllib.parse import urljoin, urlsplit
 
 from PyQt6.QtCore import QCoreApplication, QStandardPaths
 
@@ -101,22 +101,27 @@ def normalize_subject_url(text: str) -> str:
 def normalize_image_url(src: str, page_url: str) -> str | None:
     if not src:
         return None
-    if src.startswith("//"):
-        candidate = f"https:{src}"
-    else:
+    try:
         candidate = urljoin(page_url, src)
-    if not IMAGE_PATTERN.search(candidate):
+        parsed = urlsplit(candidate)
+    except ValueError:
+        return None
+    if parsed.scheme not in {"http", "https"} or not parsed.netloc:
+        return None
+    if os.path.splitext(parsed.path)[1] and not IMAGE_PATTERN.search(candidate):
         return None
     return candidate
 
 
-def build_image_path(image_url: str, image_count: int) -> str:
-    filename = os.path.basename(image_url.split("?", 1)[0].split("#", 1)[0])
+def build_image_path(
+    image_url: str, image_count: int, default_extension: str = ".png"
+) -> str:
+    filename = os.path.basename(urlsplit(image_url).path)
     if not filename:
-        filename = f"image_{image_count + 1}.png"
+        filename = f"image_{image_count + 1}"
 
     name, extension = os.path.splitext(filename)
-    extension = extension or ".png"
+    extension = extension or default_extension
     candidate = os.path.join(IMG_DIR, f"{name}{extension}")
     counter = 1
     while os.path.exists(candidate):

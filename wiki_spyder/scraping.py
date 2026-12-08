@@ -11,6 +11,8 @@ from bs4 import BeautifulSoup
 from .app_state import USER_AGENT, global_state
 from .results_view import count_search_terms
 
+DEEP_PROBE_FOLLOWUP_LIMIT = 100
+
 ResponseGetter = Callable[[str, int | tuple[int, int]], requests.Response | None]
 
 
@@ -87,6 +89,8 @@ def deep_probe_links(
     progress_callback: Callable[[str], None] | None = None,
     request_delay: float = 1.0,
     page_callback: Callable[[str, str], bool | None] | None = None,
+    *,
+    ignore_robots: bool = False,
 ) -> list[str]:
     if not start_urls:
         return []
@@ -113,6 +117,8 @@ def deep_probe_links(
         queue: deque[str] = deque(site_starts)
         site_targets = 0
         site_pages = 0
+        followups_queued = 0
+        followup_limit_reached = False
         if progress_callback:
             progress_callback(
                 f"Deep Probe: starting site {site_index}/{site_count} — {root_site}"
@@ -136,7 +142,7 @@ def deep_probe_links(
                     f"Deep Probe: site {site_index}/{site_count}, "
                     f"checking target {site_targets} — {normalized}"
                 )
-            if not _can_probe_url(
+            if not ignore_robots and not _can_probe_url(
                 normalized,
                 get_response,
                 should_stop,
@@ -183,17 +189,27 @@ def deep_probe_links(
                 )
                 keyword_hit = bool(page_callback(normalized, page_text))
 
-            if not keyword_hit:
+            if not keyword_hit or followup_limit_reached:
                 continue
 
+            page_url = response.url or normalized
             for tag in soup.find_all("a", href=True):
-                next_url = _normalize_probe_url(str(tag.get("href", "")), normalized)
+                next_url = _normalize_probe_url(str(tag.get("href", "")), page_url)
                 if not next_url or _site_key(next_url) != root_site:
                     continue
                 if next_url in queued:
                     continue
+                if followups_queued >= DEEP_PROBE_FOLLOWUP_LIMIT:
+                    followup_limit_reached = True
+                    if progress_callback:
+                        progress_callback(
+                            f"Deep Probe: reached the limit of "
+                            f"{DEEP_PROBE_FOLLOWUP_LIMIT} additional targets for {root_site}."
+                        )
+                    break
                 queue.append(next_url)
                 queued.add(next_url)
+                followups_queued += 1
 
         if progress_callback and not should_stop():
             progress_callback(

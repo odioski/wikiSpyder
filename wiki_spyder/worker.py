@@ -8,6 +8,7 @@ from PyQt6.QtWidgets import QWidget
 class OperationWorker(QThread):
     links_changed = pyqtSignal(str)
     output_changed = pyqtSignal(str)
+    progress_changed = pyqtSignal(str)
     operation_finished = pyqtSignal(bool, bool)
     failed = pyqtSignal(str)
 

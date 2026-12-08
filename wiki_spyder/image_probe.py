@@ -1,12 +1,13 @@
 # Codename: Michelle
 import asyncio
 import os
+import re
 from collections.abc import Callable
 from io import BytesIO
 from threading import Event, RLock
 
 import requests
-from bs4 import BeautifulSoup
+from bs4 import BeautifulSoup, Tag
 from PIL import Image, UnidentifiedImageError
 
 from .app_state import (
@@ -15,6 +16,28 @@ from .app_state import (
     global_state,
     normalize_image_url,
 )
+
+
+_SRCSET_CANDIDATE = re.compile(
+    r"(\S+?)(?:\s+(\d+(?:\.\d+)?)[wx])?\s*(?:,(?=\s|$)|$)"
+)
+
+
+def _image_sources(tag: Tag) -> list[str]:
+    sources = [str(tag.get(name, "")).strip() for name in ("data-src", "data-lazy-src")]
+    responsive_tags = [tag]
+    if tag.parent is not None and tag.parent.name == "picture":
+        responsive_tags.extend(tag.find_previous_siblings("source"))
+
+    for name in ("data-srcset", "src", "srcset"):
+        if name == "src":
+            sources.append(str(tag.get(name, "")).strip())
+            continue
+        for source_tag in responsive_tags:
+            candidates = _SRCSET_CANDIDATE.findall(str(source_tag.get(name, "")))
+            candidates.sort(key=lambda item: float(item[1] or 1), reverse=True)
+            sources.extend(url for url, _ in candidates)
+    return sources
 
 
 class ImageProbe:
@@ -38,67 +61,89 @@ class ImageProbe:
         kill_event: asyncio.Event,
     ) -> None:
         async with semaphore:
+            redirects = 0
+            while not self._should_stop(kill_event):
+                self._append_output(f"Probing page: {url}")
+                try:
+                    response = await asyncio.to_thread(
+                        session.get,
+                        url,
+                        headers={"User-Agent": USER_AGENT},
+                        timeout=60,
+                        allow_redirects=False,
+                    )
+                    response.raise_for_status()
+                except requests.RequestException as exc:
+                    self._append_output(f"Skipped page: {url} ({exc})")
+                    return
+
+                if self._should_stop(kill_event):
+                    return
+
+                await self._download_page_images(
+                    session, response, response.url or url, kill_event
+                )
+                next_request = response.next
+                if next_request is None or not next_request.url:
+                    return
+                if redirects >= session.max_redirects:
+                    self._append_output(f"Stopped following redirects: {url}")
+                    return
+
+                self._append_output(f"Following redirect to: {next_request.url}")
+                url = next_request.url
+                redirects += 1
+
+    async def _download_page_images(
+        self,
+        session: requests.Session,
+        response: requests.Response,
+        page_url: str,
+        kill_event: asyncio.Event,
+    ) -> None:
+        soup = BeautifulSoup(response.text, "html.parser")
+        discovered_urls = self._discover_image_urls(soup, page_url, kill_event)
+        self._append_output(
+            f"Found {len(discovered_urls)} image link(s): {page_url}"
+        )
+
+        for image_url in discovered_urls:
             if self._should_stop(kill_event):
                 return
-
-            self._append_output(f"Probing page: {url}")
             try:
-                response = await asyncio.to_thread(
+                img_response = await asyncio.to_thread(
                     session.get,
-                    url,
+                    image_url,
                     headers={"User-Agent": USER_AGENT},
                     timeout=60,
                 )
-                response.raise_for_status()
-                page_html = response.text
+                img_response.raise_for_status()
+                img_data = img_response.content
             except requests.RequestException as exc:
-                self._append_output(f"Skipped page: {url} ({exc})")
-                return
+                self._append_output(f"Skipped image: {image_url} ({exc})")
+                continue
 
             if self._should_stop(kill_event):
                 return
 
-            soup = BeautifulSoup(page_html, "html.parser")
-
-            discovered_urls = self._discover_image_urls(soup, url, kill_event)
-            self._append_output(
-                f"Found {len(discovered_urls)} image link(s): {url}"
-            )
-
-            for image_url in discovered_urls:
-                if self._should_stop(kill_event):
-                    return
-                try:
-                    img_response = await asyncio.to_thread(
-                        session.get,
-                        image_url,
-                        headers={"User-Agent": USER_AGENT},
-                        timeout=60,
+            try:
+                with Image.open(BytesIO(img_data)) as image:
+                    image.verify()
+                with Image.open(BytesIO(img_data)) as image:
+                    extension = f".{image.format.lower()}" if image.format else ".png"
+                    output_path = build_image_path(
+                        image_url, len(global_state.images), extension
                     )
-                    img_response.raise_for_status()
-                    img_data = img_response.content
-                except requests.RequestException as exc:
-                    self._append_output(f"Skipped image: {image_url} ({exc})")
-                    continue
+                    image.save(output_path)
+            except (UnidentifiedImageError, OSError, ValueError):
+                self._append_output(f"Skipped invalid image: {image_url}")
+                continue
 
-                if self._should_stop(kill_event):
-                    return
-
-                output_path = build_image_path(image_url, len(global_state.images))
-                try:
-                    with Image.open(BytesIO(img_data)) as image:
-                        image.verify()
-                    with Image.open(BytesIO(img_data)) as image:
-                        image.save(output_path)
-                except (UnidentifiedImageError, OSError):
-                    self._append_output(f"Skipped invalid image: {image_url}")
-                    continue
-
-                with self._state_lock:
-                    global_state.images.append((output_path, image_url))
-                self._append_output(
-                    f"Saved {os.path.basename(output_path)} from {image_url}"
-                )
+            with self._state_lock:
+                global_state.images.append((output_path, image_url))
+            self._append_output(
+                f"Saved {os.path.basename(output_path)} from {image_url}"
+            )
 
     async def find_images_async(self, urls: list[str]) -> None:
         if not urls:
@@ -144,11 +189,17 @@ class ImageProbe:
         kill_event: asyncio.Event,
     ) -> list[str]:
         discovered_urls: list[str] = []
-        for tag in soup.find_all("img", src=True):
+        for tag in soup.find_all("img"):
             if self._should_stop(kill_event):
                 return discovered_urls
-            src = str(tag.get("src", "")).strip()
-            image_url = normalize_image_url(src, page_url)
+            image_url = next(
+                (
+                    candidate
+                    for source in _image_sources(tag)
+                    if (candidate := normalize_image_url(source, page_url))
+                ),
+                None,
+            )
             if not image_url:
                 continue
             with self._state_lock:

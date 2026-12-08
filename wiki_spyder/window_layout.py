@@ -92,10 +92,11 @@ class MainWindowLayoutMixin:
         self.ui.pushButton_2.setObjectName("deep_probe_button")
         self.ui.pushButton_3.setObjectName("view_images_button")
         self.ui.pushButton_2.setToolTip(
-            "Scan selected reference pages. Follow same-site links only from "
-            "pages with keyword hits, repeating until eligible targets are "
-            "exhausted. robots.txt rules and request spacing are "
-            "observed; configure request spacing in Options > Deep Probe Settings."
+            "Start from matching references when search terms are entered, or all "
+            "references when the field is blank. Follow same-site links up to the "
+            "per-site target limit. "
+            "Configure request spacing and robots.txt behavior in "
+            "Options > Deep Probe Settings."
         )
         self.ui.pushButton_2.setToolTipDuration(10000)
         self.ui.pushButton_2.setIcon(self._information_icon())

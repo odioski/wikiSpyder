@@ -104,6 +104,7 @@ class ImageGallery(QWidget):
     """Selectable image gallery embedded in the main application window."""
 
     backRequested = pyqtSignal()
+    _COLUMN_COUNT = 2
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -141,7 +142,7 @@ class ImageGallery(QWidget):
         self.grid.setContentsMargins(10, 10, 10, 10)
         self.grid.setHorizontalSpacing(12)
         self.grid.setVerticalSpacing(12)
-        for column in range(3):
+        for column in range(self._COLUMN_COUNT):
             self.grid.setColumnStretch(column, 1)
         self.scroll_area.setWidget(self.content)
         layout.addWidget(self.scroll_area, 1)
@@ -184,7 +185,8 @@ class ImageGallery(QWidget):
             card_layout.addWidget(preview)
             card_layout.addWidget(source)
             card_layout.addWidget(checkbox)
-            self.grid.addWidget(card, index // 3, index % 3)
+            row, column = divmod(index, self._COLUMN_COUNT)
+            self.grid.addWidget(card, row, column)
 
         self.count_label.setText(
             f"{len(self._images)} image(s) found · select images to save"
