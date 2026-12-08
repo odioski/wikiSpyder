@@ -3,7 +3,7 @@ from setuptools import setup
 
 setup(
     name="wikiSpyder",
-    version="1.0.0",
+    version="1.0.1",
     packages=["wiki_spyder"],
     py_modules=["main"],
     data_files=[
@@ -31,6 +31,6 @@ setup(
     },
     author="Omar Daniels",
     author_email="link92@bookmotives.com",
-    description="wikiSpyder 1.0.0, Codename Michelle: a web scraping tool that finds and displays images from Wikipedia reference pages.",
+    description="wikiSpyder 1.0.1, Codename Michelle: a web scraping tool that finds and displays images from Wikipedia reference pages.",
     url="https://github.com/odioski",
 )

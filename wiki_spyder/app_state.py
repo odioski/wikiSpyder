@@ -10,10 +10,9 @@ from urllib.parse import urljoin
 from PyQt6.QtCore import QCoreApplication, QStandardPaths
 
 APP_NAME = "wikiSpyder"
-APP_VERSION = "1.0.0"
+APP_VERSION = "1.0.1"
 APP_CODENAME = "Michelle"
 APP_DISPLAY_NAME = f"{APP_NAME} {APP_VERSION} - Codename {APP_CODENAME}"
-APP_VERSION_LABEL = APP_DISPLAY_NAME
 
 PACKAGE_DIR = os.path.dirname(os.path.abspath(__file__))
 if getattr(sys, "frozen", False) and hasattr(sys, "_MEIPASS"):
@@ -31,11 +30,7 @@ if not os.path.isfile(QSS_FILE):
 USER_DATA_DIR = ""
 IMG_DIR = ""
 TALLY_FILE = ""
-USER_AGENT = (
-    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
-    "AppleWebKit/537.36 (KHTML, like Gecko) "
-    "Chrome/131.0.0.0 Safari/537.36"
-)
+USER_AGENT = f"{APP_NAME}/{APP_VERSION} (+https://github.com/odioski/wikiSpyder)"
 IMAGE_PATTERN = re.compile(r"\.(?:jpg|jpeg|png|gif|webp)(?:$|[?#])", re.IGNORECASE)
 
 def configure_user_paths() -> None:
@@ -82,10 +77,8 @@ class GlobalState:
     matched_links: list[str] = field(default_factory=list)
     images: list[tuple[str, str]] = field(default_factory=list)
     image_urls: list[str] = field(default_factory=list)
-    messages: list[str] = field(default_factory=list)
     fixed_links: list[str] = field(default_factory=list)
     link_term_counts: dict[str, dict[str, int]] = field(default_factory=dict)
-    term_totals: dict[str, int] = field(default_factory=dict)
     tally_events: list[str] = field(default_factory=list)
 
 

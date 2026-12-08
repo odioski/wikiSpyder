@@ -10,15 +10,25 @@ def format_links(links: Sequence[str]) -> str:
     if not links:
         return "No links found."
 
-    rows = []
-    for index, link in enumerate(links, start=1):
+    columns = [[], [], []]
+    column_size = (len(links) + 2) // 3
+    for index, link in enumerate(links):
         safe_url = html.escape(link, quote=True)
-        rows.append(
-            f'{index}. <a href="{safe_url}">{html.escape(link)}</a>'
+        content = (
+            f'<a href="{safe_url}">{html.escape(link)}</a>'
             if link.startswith(("http://", "https://"))
-            else f"{index}. {html.escape(link)}"
+            else html.escape(link)
         )
-    return "<h2>Links Found</h2><h4>Click a link to visit it.</h4><br/>" + "<br/>".join(rows)
+        column_index = min(index // column_size, 2)
+        columns[column_index].append(f"{index + 1}. {content}")
+    cells = "".join(
+        "<td width='33%' valign='top'>" + "<br/><br/>".join(items) + "</td>"
+        for items in columns
+    )
+    return (
+        "<h2>Links Found</h2><h4>Click a link to visit it.</h4>"
+        f"<table width='100%'><tr>{cells}</tr></table>"
+    )
 
 
 def count_search_terms(page_text: str, search_terms: Sequence[str]) -> dict[str, int]:
@@ -26,15 +36,6 @@ def count_search_terms(page_text: str, search_terms: Sequence[str]) -> dict[str,
         term: len(re.findall(re.escape(term), page_text, flags=re.IGNORECASE))
         for term in search_terms
     }
-
-
-def matched_links_count(
-    link_term_counts: Mapping[str, Mapping[str, int]], matched_links: Sequence[str]
-) -> int:
-    matched_by_content = [
-        url for url, counts in link_term_counts.items() if sum(counts.values())
-    ]
-    return len(matched_by_content) if matched_by_content else len(matched_links)
 
 
 def search_term_hits_count(term_totals: Mapping[str, int]) -> int:
@@ -86,11 +87,11 @@ def format_link_term_counts(
     return "<h3>Links</h3><ol>" + "".join(rows) + "</ol>"
 
 
-def format_download_output(messages: Sequence[str]) -> str:
+def format_operation_output(messages: Sequence[str]) -> str:
     if not messages:
         return ""
     rows = "".join(f"<li>{html.escape(message)}</li>" for message in messages)
-    return "<h2>Probe &amp; Image Operations</h2><ul>" + rows + "</ul>"
+    return "<h2>Operation Progress</h2><ul>" + rows + "</ul>"
 
 
 def format_tally(
@@ -107,15 +108,27 @@ def format_tally(
     image_url_count: int,
     saved_image_count: int,
 ) -> str:
+    metrics = (
+        ("Research Session", html.escape(session_id[:8])),
+        ("Saved Sessions", str(saved_session_count)),
+        ("Found Links", str(found_link_count)),
+        ("Matched Links/Pages", str(matched_count)),
+        ("Search Term Hits", str(search_term_hits)),
+        ("Images Found", str(image_url_count)),
+        ("Images Saved", str(saved_image_count)),
+        ("Tally File", html.escape(tally_filename)),
+    )
+    cells = [
+        "<td width='33%' valign='top'><b>"
+        f"{label}</b><br/>{value}</td>"
+        for label, value in metrics
+    ]
+    rows = "".join(
+        "<tr>" + "".join(cells[index:index + 3]) + "</tr>"
+        for index in range(0, len(cells), 3)
+    )
     return (
-        "<h2>Links Found Tally</h2>"
-        f"<p>Research Session = {html.escape(session_id[:8])}</p>"
-        f"<p>Saved Sessions = {saved_session_count}</p>"
-        f"<p>Found Links = {found_link_count}</p>"
-        f"<p>Matched Links = {matched_count}</p>"
-        f"<p>Search Term Hits = {search_term_hits}</p>"
-        f"<p>Tally File = {html.escape(tally_filename)}</p>"
+        "<h2>Session Summary</h2>"
+        f"<table width='100%'>{rows}</table>"
         f"{tally_events}{term_totals}{link_term_counts}"
-        f"<p>Images Found = {image_url_count}</p>"
-        f"<p>Images Saved = {saved_image_count}</p>"
     )

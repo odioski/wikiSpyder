@@ -14,9 +14,39 @@ from PyQt6.QtWidgets import (
     QMessageBox,
     QPushButton,
     QScrollArea,
+    QSizePolicy,
     QVBoxLayout,
     QWidget,
 )
+
+
+class ImagePreview(QLabel):
+    """Scale an image to the available column width without distortion."""
+
+    def __init__(self, image_path: str, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self._source = QPixmap(image_path)
+        self.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.setMinimumHeight(154)
+        self.setMaximumHeight(154)
+        self.setMinimumWidth(0)
+        self.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
+        if self._source.isNull():
+            self.setText("Preview unavailable")
+
+    def resizeEvent(self, event) -> None:
+        super().resizeEvent(event)
+        self._scale_image()
+
+    def _scale_image(self) -> None:
+        if not self._source.isNull() and self.width() > 0:
+            self.setPixmap(
+                self._source.scaled(
+                    self.size(),
+                    Qt.AspectRatioMode.KeepAspectRatio,
+                    Qt.TransformationMode.SmoothTransformation,
+                )
+            )
 
 
 def _available_destination(folder: str, image_path: str) -> str:
@@ -79,7 +109,6 @@ class ImageGallery(QWidget):
         super().__init__(parent)
         self._images: list[tuple[str, str]] = []
         self._checkboxes: list[QCheckBox] = []
-        self._cards: list[QFrame] = []
 
         self.setObjectName("image_gallery")
         layout = QVBoxLayout(self)
@@ -112,6 +141,8 @@ class ImageGallery(QWidget):
         self.grid.setContentsMargins(10, 10, 10, 10)
         self.grid.setHorizontalSpacing(12)
         self.grid.setVerticalSpacing(12)
+        for column in range(3):
+            self.grid.setColumnStretch(column, 1)
         self.scroll_area.setWidget(self.content)
         layout.addWidget(self.scroll_area, 1)
 
@@ -132,27 +163,15 @@ class ImageGallery(QWidget):
             widget = item.widget()
             if widget is not None:
                 widget.deleteLater()
-        self._cards.clear()
-
         for index, (image_path, image_url) in enumerate(self._images):
             card = QFrame(self.content)
             card.setObjectName("image_card")
+            card.setSizePolicy(
+                QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred
+            )
             card_layout = QVBoxLayout(card)
-            preview = QLabel()
+            preview = ImagePreview(image_path)
             preview.setObjectName("image_preview")
-            preview.setAlignment(Qt.AlignmentFlag.AlignCenter)
-            preview.setFixedSize(204, 154)
-            pixmap = QPixmap(image_path)
-            if not pixmap.isNull():
-                preview.setPixmap(
-                    pixmap.scaled(
-                        preview.size(),
-                        Qt.AspectRatioMode.KeepAspectRatio,
-                        Qt.TransformationMode.SmoothTransformation,
-                    )
-                )
-            else:
-                preview.setText("Preview unavailable")
 
             source = QLabel(image_url)
             source.setObjectName("image_source")
@@ -162,12 +181,10 @@ class ImageGallery(QWidget):
             checkbox = QCheckBox(f"Image {index + 1}")
             checkbox.setChecked(False)
             self._checkboxes.append(checkbox)
-            card_layout.addWidget(preview, 0, Qt.AlignmentFlag.AlignCenter)
+            card_layout.addWidget(preview)
             card_layout.addWidget(source)
             card_layout.addWidget(checkbox)
-            self._cards.append(card)
-
-        self._reflow_cards()
+            self.grid.addWidget(card, index // 3, index % 3)
 
         self.count_label.setText(
             f"{len(self._images)} image(s) found · select images to save"
@@ -180,19 +197,6 @@ class ImageGallery(QWidget):
         self.select_all_checkbox.setEnabled(bool(self._images))
         self.save_button.setEnabled(bool(self._images))
         self.status_label.clear()
-
-    def resizeEvent(self, event) -> None:
-        super().resizeEvent(event)
-        self._reflow_cards()
-
-    def _reflow_cards(self) -> None:
-        if not hasattr(self, "grid"):
-            return
-        while self.grid.count():
-            self.grid.takeAt(0)
-        columns = max(1, min(4, (self.width() - 40) // 236))
-        for index, card in enumerate(self._cards):
-            self.grid.addWidget(card, index // columns, index % columns)
 
     def selected_images(self) -> list[str]:
         return [

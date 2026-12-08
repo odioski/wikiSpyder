@@ -92,10 +92,10 @@ class Ui_Dialog(object):
 
     def retranslateUi(self, Dialog):
         _translate = QtCore.QCoreApplication.translate
-        Dialog.setWindowTitle(_translate("Dialog", "wikiSpyder 1.0.0 - Codename Michelle"))
-        self.appTitle.setText(_translate("Dialog", "wikiSyder 1.0.0"))
+        Dialog.setWindowTitle(_translate("Dialog", "wikiSpyder 1.0.1 - Codename Michelle"))
+        self.appTitle.setText(_translate("Dialog", "wikiSpyder 1.0.1"))
         self.appSubtitle.setText(_translate("Dialog", "Probe wikipedia.org search results references section."))
-        self.label_3.setText(_translate("Dialog", "wikiSpyder 1.0.0 - Codename Michelle"))
+        self.label_3.setText(_translate("Dialog", "wikiSpyder 1.0.1 - Codename Michelle"))
         self.label.setText(_translate("Dialog", "WIKIPEDIA SUBJECT"))
         self.subject_url.setPlaceholderText(_translate("Dialog", "Paste a Wikipedia URL or enter a page title"))
         self.label_2.setText(_translate("Dialog", "SEARCH TERMS"))
@@ -105,7 +105,7 @@ class Ui_Dialog(object):
         self.label_4.setText(_translate("Dialog", "Search results will appear here."))
         self.label_5.setText(_translate("Dialog", "Link tally and image status will appear here."))
         self.pushButton.setText(_translate("Dialog", "Launch"))
-        self.pushButton_2.setToolTip(_translate("Dialog", "Follow same-site links from the selected reference links. Each host is limited to 100 pages with at least 1 second between requests. robots.txt rules are followed. Change limits in Options > Deep Probe Settings."))
+        self.pushButton_2.setToolTip(_translate("Dialog", "Scan selected reference pages. Follow same-site links only from pages with keyword hits, repeating until eligible targets are exhausted. robots.txt rules and request spacing are observed."))
         self.pushButton_2.setText(_translate("Dialog", "Deep Probe"))
         self.stopButton.setText(_translate("Dialog", "Stop"))
         self.refreshButton.setToolTip(_translate("Dialog", "Reload wikiSpyder from the current codebase."))

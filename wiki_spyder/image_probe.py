@@ -22,18 +22,12 @@ class ImageProbe:
         self,
         state_lock: RLock,
         stop_event: Event,
-        stop_requested: Callable[[], bool],
-        set_stop_requested: Callable[[bool], None],
         set_kill_event: Callable[[asyncio.Event | None], None],
-        record_link_term_counts: Callable[[str, str], None],
         append_output: Callable[[str], None],
     ) -> None:
         self._state_lock = state_lock
         self._stop_event = stop_event
-        self._stop_requested = stop_requested
-        self._set_stop_requested = set_stop_requested
         self._set_kill_event = set_kill_event
-        self._record_link_term_counts = record_link_term_counts
         self._append_output = append_output
 
     async def download_image(
@@ -58,7 +52,6 @@ class ImageProbe:
                 response.raise_for_status()
                 page_html = response.text
             except requests.RequestException as exc:
-                global_state.messages.append(f"Skipping {url}: {exc}")
                 self._append_output(f"Skipped page: {url} ({exc})")
                 return
 
@@ -66,7 +59,6 @@ class ImageProbe:
                 return
 
             soup = BeautifulSoup(page_html, "html.parser")
-            self._record_link_term_counts(url, soup.get_text(" "))
 
             discovered_urls = self._discover_image_urls(soup, url, kill_event)
             self._append_output(
@@ -134,7 +126,6 @@ class ImageProbe:
                 )
 
                 if kill_task in done:
-                    self._set_stop_requested(True)
                     for task in tasks:
                         task.cancel()
                     probe_task.cancel()
@@ -168,4 +159,4 @@ class ImageProbe:
         return discovered_urls
 
     def _should_stop(self, kill_event: asyncio.Event) -> bool:
-        return kill_event.is_set() or self._stop_requested() or self._stop_event.is_set()
+        return kill_event.is_set() or self._stop_event.is_set()

@@ -7,7 +7,6 @@ from PyQt6.QtWidgets import QWidget
 
 class OperationWorker(QThread):
     links_changed = pyqtSignal(str)
-    tally_changed = pyqtSignal(str)
     output_changed = pyqtSignal(str)
     operation_finished = pyqtSignal(bool, bool)
     failed = pyqtSignal(str)
@@ -35,5 +34,5 @@ class OperationWorker(QThread):
                 "Operation cancelled." in tally_html
                 or "stopped by user" in tally_html
             )
-            self.tally_changed.emit(tally_html)
+            self.output_changed.emit(tally_html)
         self.operation_finished.emit(stopped, show_viewer)
