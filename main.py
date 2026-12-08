@@ -150,6 +150,7 @@ class MainWindow(MainWindowLayoutMixin, QDialog):
         self._add_menu_action(help_menu, "About wikiSpyder", self.show_about)
         self.menu_bar.setGeometry(0, 0, self.width(), 28)
 
+
     def _add_menu_action(
         self,
         menu: QMenu,
