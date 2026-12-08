@@ -61,6 +61,7 @@ from wiki_spyder.worker import OperationWorker
 
 
 class MainWindow(MainWindowLayoutMixin, QDialog):
+    # Initialize the window state, UI, menus, saved session, and signal wiring.
     def __init__(self) -> None:
         """Initialize the window, its runtime state, and saved-session UI."""
         super().__init__()
@@ -105,6 +106,7 @@ class MainWindow(MainWindowLayoutMixin, QDialog):
         self._load_tally_file()
         self._connect_signals()
 
+    # Create the File, Sessions, Options, and Help menus.
     def _build_menu_bar(self) -> None:
         """Create the File, Sessions, Options, and Help menus."""
         # Keep menu references on the window for callbacks and layout.
@@ -151,6 +153,7 @@ class MainWindow(MainWindowLayoutMixin, QDialog):
         self.menu_bar.setGeometry(0, 0, self.width(), 28)
 
 
+    # Create a menu action, connect its callback, and return it.
     def _add_menu_action(
         self,
         menu: QMenu,
@@ -166,6 +169,7 @@ class MainWindow(MainWindowLayoutMixin, QDialog):
         menu.addAction(action)
         return action
 
+    # Connect UI controls to their corresponding event handlers.
     def _connect_signals(self) -> None:
         """Connect form and toolbar controls to their window handlers."""
         self.ui.subject_url.textChanged.connect(self.disco_subject)
@@ -179,6 +183,7 @@ class MainWindow(MainWindowLayoutMixin, QDialog):
         # The layout mixin provides the stop control.
         self.stop_button.clicked.connect(self.stop_current_operation)
 
+    # Update operation controls and the progress indicator.
     def _set_operation_active(self, active: bool) -> None:
         """Update controls and progress animation for an operation's lifecycle."""
         self._operation_active = active
@@ -190,6 +195,7 @@ class MainWindow(MainWindowLayoutMixin, QDialog):
         else:
             self._stop_progress_bar()
 
+    # Start a background operation and connect its result signals.
     def _start_worker(
         self,
         operation: Callable[[], tuple[str | None, str | None, bool]],
@@ -215,6 +221,7 @@ class MainWindow(MainWindowLayoutMixin, QDialog):
         worker.failed.connect(worker.deleteLater)
         worker.start()
 
+    # Display a worker error, clear its state, and save the session.
     def _worker_failed(self, message: str) -> None:
         """Display a worker error, clear its reference, and persist the session."""
         self._set_tally_output(f"An error occurred: {html.escape(message)}")
@@ -222,6 +229,7 @@ class MainWindow(MainWindowLayoutMixin, QDialog):
         self._set_operation_active(False)
         self._save_tally_file()
 
+    # Finalize the worker and optionally display discovered images.
     def _worker_finished(self, stopped: bool, show_viewer: bool) -> None:
         """Finalize worker state and optionally show the discovered image gallery."""
         self._worker = None
@@ -230,18 +238,21 @@ class MainWindow(MainWindowLayoutMixin, QDialog):
         if show_viewer and not stopped:
             self.show_image_gallery(global_state.images)
 
+    # Update and persist the rendered links panel.
     def _set_links_output(self, content: str) -> None:
         """Update and persist the rendered links panel."""
         self._links_output = content
         self.ui.label_4.setText(content)
         self._save_tally_file()
 
+    # Update and persist the rendered tally panel.
     def _set_tally_output(self, content: str) -> None:
         """Update and persist the rendered tally panel."""
         self._tally_output = content
         self.ui.label_5.setText(content)
         self._save_tally_file()
 
+    # Clear discovered data and optionally reset the current tally.
     def _clear_runtime_state(self, reset_tally: bool = True) -> None:
         """Clear discovered data and optionally reset session tally information."""
         global_state.found_links.clear()
@@ -258,18 +269,21 @@ class MainWindow(MainWindowLayoutMixin, QDialog):
             global_state.tally_search_terms.clear()
             self._save_tally_file()
 
+    # Set the subject and search terms saved with the tally.
     def _set_tally_query(self, url: str, search_terms: list[str]) -> None:
         """Set the subject and search terms recorded in the session tally."""
         global_state.tally_wikipedia_url = url
         global_state.tally_search_terms = list(search_terms)
         self._save_tally_file()
 
+    # Append a session event and persist the updated archive.
     def _record_tally_event(self, event: str) -> None:
         """Append a user-visible session event and save the updated archive."""
         with self._state_lock:
             global_state.tally_events.append(event)
             self._save_tally_file()
 
+    # Persist a consistent snapshot of the active session.
     def _save_tally_file(self) -> bool:
         """Persist a consistent snapshot of the active session; report save failure."""
         with self._state_lock:
@@ -297,6 +311,7 @@ class MainWindow(MainWindowLayoutMixin, QDialog):
                 return False
         return True
 
+    # Restore the latest saved session when startup restoration is enabled.
     def _load_tally_file(self) -> None:
         """Restore the latest saved session when the startup preference is enabled."""
         if not self._restore_latest_on_start:
@@ -308,6 +323,7 @@ class MainWindow(MainWindowLayoutMixin, QDialog):
         session_id, _session = latest
         self.open_saved_session(session_id, warn_if_busy=False)
 
+    # Load a saved session into application state and refresh the results UI.
     def _restore_saved_session(self, session_id: str) -> None:
         """Load a session snapshot into global state and refresh the results UI."""
         session = self._session_store.sessions.get(session_id)
@@ -342,6 +358,7 @@ class MainWindow(MainWindowLayoutMixin, QDialog):
         self.ui.label_4.setText(self._links_output)
         self.ui.label_5.setText(self._tally_output)
 
+    # Rebuild the saved-session submenu from the session archive.
     def _populate_saved_sessions_menu(self) -> None:
         """Rebuild the saved-session submenu from the session archive."""
         self.open_session_menu.clear()
@@ -369,6 +386,7 @@ class MainWindow(MainWindowLayoutMixin, QDialog):
             action.setEnabled(False)
             self.open_session_menu.addAction(action)
 
+    # Open the most recent saved session, or report that none exist.
     def open_latest_session(self) -> None:
         """Open the most recently saved session, or explain that none exist."""
         latest = self._session_store.latest()
@@ -377,6 +395,7 @@ class MainWindow(MainWindowLayoutMixin, QDialog):
             return
         self.open_saved_session(latest[0])
 
+    # Save the current session when needed, then restore the selected session.
     def open_saved_session(
         self, session_id: str, warn_if_busy: bool = True
     ) -> None:
@@ -399,6 +418,7 @@ class MainWindow(MainWindowLayoutMixin, QDialog):
             self.cleanup_images()
         self._restore_saved_session(session_id)
 
+    # Prepare a fresh session and clear previous outputs and cached images.
     def start_new_session(self) -> None:
         """Prepare a fresh session and clear previous outputs and downloaded images."""
         if self._operation_active:
@@ -408,6 +428,7 @@ class MainWindow(MainWindowLayoutMixin, QDialog):
         self.cleanup_images()
         self._begin_new_session("New Session")
 
+    # Initialize a new session and record its starting event.
     def _begin_new_session(self, event: str) -> None:
         """Initialize session identifiers, outputs, state, and its first event."""
         self._session_id = uuid4().hex
@@ -425,6 +446,7 @@ class MainWindow(MainWindowLayoutMixin, QDialog):
         self.ui.label_5.setText(self._tally_output)
         self._record_tally_event(event)
 
+    # Save the active session and report whether saving succeeded.
     def save_session_now(self) -> None:
         """Save the current session and report the result to the user."""
         global_state.tally_wikipedia_url = global_state.wikipedia_url
@@ -434,6 +456,7 @@ class MainWindow(MainWindowLayoutMixin, QDialog):
         else:
             QMessageBox.warning(self, "Save Failed", "The session could not be saved.")
 
+    # Export the active session to a CSV file selected by the user.
     def export_current_session(self) -> None:
         """Export the active saved session to a user-selected CSV file."""
         global_state.tally_wikipedia_url = global_state.wikipedia_url
@@ -463,6 +486,7 @@ class MainWindow(MainWindowLayoutMixin, QDialog):
             return
         QMessageBox.information(self, "Session Exported", f"Saved to {file_path}")
 
+    # Save the startup-restore preference and open the latest session if enabled.
     def _set_restore_latest_on_start(self, enabled: bool) -> None:
         """Persist the startup-restore preference and open the latest session if enabled."""
         self._restore_latest_on_start = enabled
@@ -470,6 +494,7 @@ class MainWindow(MainWindowLayoutMixin, QDialog):
         if enabled:
             self.open_latest_session()
 
+    # Display and save the Deep Probe page limit and request delay.
     def _show_deep_probe_settings(self) -> None:
         """Show and persist per-site page-limit and request-delay settings."""
         dialog = QDialog(self)
@@ -521,6 +546,7 @@ class MainWindow(MainWindowLayoutMixin, QDialog):
             "deep_probe_request_delay", self._deep_probe_request_delay
         )
 
+    # Display the application name and a short description.
     def show_about(self) -> None:
         """Display the application name and purpose."""
         QMessageBox.about(
@@ -530,6 +556,7 @@ class MainWindow(MainWindowLayoutMixin, QDialog):
             "Research Wikipedia references, search linked pages, and discover images.",
         )
 
+    # Recalculate aggregate search-term counts from per-link counts.
     def _rebuild_term_totals(self) -> None:
         """Recalculate aggregate search-term counts from per-link counts."""
         with self._state_lock:
@@ -540,6 +567,7 @@ class MainWindow(MainWindowLayoutMixin, QDialog):
                         global_state.term_totals.get(term, 0) + count
                     )
 
+    # Restart the application using the currently running Python executable.
     def refresh_codebase(self) -> None:
         """Restart the application using the currently running Python executable."""
         if self._operation_active:
@@ -550,10 +578,12 @@ class MainWindow(MainWindowLayoutMixin, QDialog):
         QApplication.processEvents()
         os.execv(sys.executable, [sys.executable, *sys.argv])
 
+    # Request cancellation of the current background operation.
     def stop_current_operation(self) -> None:
         """Request cancellation of the current background operation."""
         self.kill_current_operation()
 
+    # Signal active synchronous and asynchronous work to stop.
     def kill_current_operation(self, record_event: bool = True) -> None:
         """Signal synchronous and asynchronous work to stop and update the UI."""
         self._stop_requested = True
@@ -570,14 +600,17 @@ class MainWindow(MainWindowLayoutMixin, QDialog):
         self._set_tally_output("Killing current operation...")
         QApplication.processEvents()
 
+    # Set the stop flag checked by long-running probe callbacks.
     def _set_stop_requested(self, requested: bool) -> None:
         """Update the stop flag used by probe callbacks."""
         self._stop_requested = requested
 
+    # Store the cancellation event used by the active asynchronous probe.
     def _set_kill_event(self, kill_event: asyncio.Event | None) -> None:
         """Provide the active async probe's cancellation event."""
         self._kill_event = kill_event
 
+    # Fetch a URL in a worker thread while remaining responsive to stop requests.
     def _get_with_responsive_stop(
         self, url: str, timeout: int | tuple[int, int]
     ) -> requests.Response | None:
@@ -596,6 +629,7 @@ class MainWindow(MainWindowLayoutMixin, QDialog):
                     future.cancel()
                     return None
 
+    # Run a coroutine while forwarding cancellation and cleaning up its event loop.
     def _run_async_with_responsive_stop(self, coro) -> None:
         """Run a coroutine while forwarding stop requests and cleaning up its loop."""
         loop = asyncio.new_event_loop()
@@ -629,18 +663,21 @@ class MainWindow(MainWindowLayoutMixin, QDialog):
             asyncio.set_event_loop(None)
             loop.close()
 
+    # Normalize the subject URL entered in the form.
     def disco_subject(self, text: str) -> None:
         """Normalize the entered subject URL and prompt when it is empty."""
         global_state.wikipedia_url = normalize_subject_url(text)
         if not global_state.wikipedia_url:
             self._set_links_output("Please fill in the form...")
 
+    # Split the search field into whitespace- or comma-separated terms.
     def disco_terms(self, text: str) -> None:
         """Split the search field into normalized whitespace- or comma-separated terms."""
         global_state.search_terms = [
             term for term in re.split(r"[\s,]+", text.strip()) if term
         ]
 
+    # Export all discovered reference links to a text file.
     def save_found_links(self) -> None:
         """Export all discovered reference links to a text file."""
         file_path, _ = QFileDialog.getSaveFileName(
@@ -657,6 +694,7 @@ class MainWindow(MainWindowLayoutMixin, QDialog):
             for link in global_state.found_links:
                 file.write(f"{link}\n")
 
+    # Export links matching the search terms to a text file.
     def save_matched_links(self) -> None:
         """Export links matching the search terms to a text file."""
         file_path, _ = QFileDialog.getSaveFileName(
@@ -673,6 +711,7 @@ class MainWindow(MainWindowLayoutMixin, QDialog):
             for link in global_state.matched_links:
                 file.write(f"{link}\n")
 
+    # Start a new reference-scraping session for the entered subject.
     def spyder_1st_run(self) -> None:
         """Start a new reference-scraping session for the entered subject."""
         if self._operation_active:
@@ -694,6 +733,7 @@ class MainWindow(MainWindowLayoutMixin, QDialog):
             "Finding reference links...",
         )
 
+    # Scrape and format the subject's references unless the operation is cancelled.
     def _run_reference_operation(
         self,
         subject_url: str,
@@ -715,10 +755,12 @@ class MainWindow(MainWindowLayoutMixin, QDialog):
 
         return self.format_links(result), self.tally_links(), False
 
+    # Refresh the visible tally from current session state.
     def update_tally_view(self) -> None:
         """Refresh the visible tally from the current session state."""
         self._set_tally_output(self.tally_links())
 
+    # Probe URLs for images and return the collected image records.
     def _find_images_core(self, urls: list[str]) -> list[tuple[str, str]]:
         """Run image discovery for URLs and return the collected image records."""
         self._kill_event = None
@@ -740,6 +782,7 @@ class MainWindow(MainWindowLayoutMixin, QDialog):
         self._run_async_with_responsive_stop(probe.find_images_async(urls))
         return global_state.images
 
+    # Start image discovery for URLs without opening the image gallery.
     def find_images(self, urls: list[str]) -> list[tuple[str, str]]:
         """Start image discovery for the supplied URLs without opening the gallery."""
         if self._operation_active:
@@ -758,6 +801,7 @@ class MainWindow(MainWindowLayoutMixin, QDialog):
         )
         return []
 
+    # Run image discovery and return the formatted progress and tally output.
     def _run_image_operation(
         self, urls: list[str], show_viewer: bool
     ) -> tuple[str | None, str | None, bool]:
@@ -771,6 +815,7 @@ class MainWindow(MainWindowLayoutMixin, QDialog):
             )
         return None, self._format_download_output() + self.tally_links(), show_viewer
 
+    # Keep recent download messages and send their formatted output to the worker.
     def _append_download_output(self, message: str) -> None:
         """Append a bounded progress message and send updated output to the worker."""
         with self._state_lock:
@@ -782,15 +827,18 @@ class MainWindow(MainWindowLayoutMixin, QDialog):
         if worker is not None:
             worker.output_changed.emit(output_html)
 
+    # Format download progress while holding the shared-state lock.
     def _format_download_output(self) -> str:
         """Format download progress while holding the shared-state lock."""
         with self._state_lock:
             return self._format_download_output_locked()
 
+    # Format download progress; the caller must hold the state lock.
     def _format_download_output_locked(self) -> str:
         """Format the current download messages; caller must hold the state lock."""
         return format_download_output(self._download_output)
 
+    # Probe the selected links and show the image gallery when complete.
     def view_images(self) -> None:
         """Probe the selected links for images and show the gallery when complete."""
         if self._operation_active:
@@ -810,6 +858,7 @@ class MainWindow(MainWindowLayoutMixin, QDialog):
             "Finding images in selected links...",
         )
 
+    # Start same-site crawling from the currently selected reference links.
     def deep_probe_view(self) -> None:
         """Start same-site crawling from the currently selected reference links."""
         if self._operation_active:
@@ -824,6 +873,7 @@ class MainWindow(MainWindowLayoutMixin, QDialog):
             "Deep probing selected links...",
         )
 
+    # Select matched links when available, otherwise use all discovered links.
     @staticmethod
     def _focused_probe_links() -> list[str]:
         """Return matched links when available, otherwise all discovered links."""
@@ -831,11 +881,13 @@ class MainWindow(MainWindowLayoutMixin, QDialog):
             return list(global_state.matched_links)
         return list(global_state.found_links or global_state.fixed_links)
 
+    # Clear accumulated image-probe progress messages.
     def _clear_download_output(self) -> None:
         """Clear accumulated image-probe progress messages."""
         with self._state_lock:
             self._download_output.clear()
 
+    # Crawl selected sites, probe discovered pages, and format the final results.
     def _run_deep_probe_operation(
         self, base_links: list[str]
     ) -> tuple[str | None, str | None, bool]:
@@ -862,10 +914,12 @@ class MainWindow(MainWindowLayoutMixin, QDialog):
             )
         return self.format_links(deep_links), self._format_download_output() + self.tally_links(), True
 
+    # Format links for display in the clickable results panel.
     def format_links(self, links: list[str]) -> str:
         """Format links for display in the clickable results panel."""
         return format_links(links)
 
+    # Build the session summary from stored counts, events, and image totals.
     def tally_links(self) -> str:
         """Build the current session summary from stored counts and events."""
         return format_tally(
@@ -888,6 +942,7 @@ class MainWindow(MainWindowLayoutMixin, QDialog):
             saved_image_count=len(global_state.images),
         )
 
+    # Count search terms for a page and update the session tally and matches.
     def _record_link_term_counts(self, url: str, page_text: str) -> None:
         """Count search terms for a page, update matched links, and persist changes."""
         if not global_state.search_terms:
@@ -903,6 +958,7 @@ class MainWindow(MainWindowLayoutMixin, QDialog):
                 global_state.matched_links.append(url)
 
 
+    # Clear in-memory image results and remove cached image files.
     def cleanup_images(self) -> None:
         """Clear the in-memory image list and remove cached image files."""
         global_state.images.clear()
@@ -914,6 +970,7 @@ class MainWindow(MainWindowLayoutMixin, QDialog):
                 except OSError:
                     continue
 
+    # Stop background work, save session data, and release local resources.
     def closeEvent(self, event: QCloseEvent) -> None:
         """Stop background work, save session data, and release local resources."""
         self.kill_current_operation(record_event=False)
@@ -932,6 +989,7 @@ class MainWindow(MainWindowLayoutMixin, QDialog):
         self.cleanup_images()
         event.accept()
 
+# Create the Qt application, display the main window, and run its event loop.
 def main() -> int:
     """Create the Qt application, show the main window, and run its event loop."""
     app = QApplication.instance()
